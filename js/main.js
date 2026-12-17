@@ -10,9 +10,8 @@
 
   const firstImg = (p) => (p.images && p.images[0]) || (p.phones && p.phones[0]) || null;
   const gallery = (p) => [...(p.images || []), ...(p.phones || [])];
-  const arrow = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`;
+  const arrow = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`;
 
-  // readable text colour on top of the accent
   const lum = (hex) => {
     const n = parseInt(hex.slice(1), 16);
     const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
@@ -23,37 +22,49 @@
   const img = (src, alt, zoom, extra = "") =>
     `<img src="${src}" alt="${alt}" loading="lazy" decoding="async" ${zoom != null ? `data-zoom="${zoom}"` : ""} ${extra}>`;
 
-  const frame = (p, inner, cls = "") =>
-    `<div class="frame ${cls}"><div class="frame__bar"><i></i><i></i><i></i><span>${p.url || ""}</span></div><div class="frame__view">${inner}</div></div>`;
+  const bar = (p) =>
+    `<div class="frame__bar"><i></i><i></i><i></i><span>${p.url || ""}</span>${p.live ? `<a class="frame__open" href="${p.live}" target="_blank" rel="noopener">Open ${arrow}</a>` : ""}</div>`;
+
+  const frame = (p, inner, cls = "") => `<div class="frame ${cls}">${bar(p)}<div class="frame__view">${inner}</div></div>`;
 
   const phone = (src, alt, zoom) => `<div class="phone">${img(src, alt, zoom)}</div>`;
 
-  const slides = (p, list) => {
-    const imgs = list.map((s, i) => img(s, `${p.title} screen ${i + 1}`, i, i === 0 ? 'class="on"' : "")).join("");
-    const tabs = list.length > 1
-      ? `<div class="tabs" role="tablist" aria-label="${p.title} screens">${list.map((_, i) => `<button role="tab" aria-label="Screen ${i + 1}"><i></i></button>`).join("")}</div>`
+  // Gallery: big screen + thumbnails. Hover (or tap) a thumbnail to switch.
+  const viewer = (p, list) => {
+    const labels = p.labels || [];
+    const main = list.map((s, i) => img(s, `${p.title} — ${labels[i] || "screen " + (i + 1)}`, i, i === 0 ? 'class="on first"' : "")).join("");
+    const thumbs = list.length > 1
+      ? `<div class="thumbs" role="tablist" aria-label="${p.title} screens">${list.map((s, i) => `
+          <button class="thumb ${i === 0 ? "on" : ""}" role="tab" aria-selected="${i === 0}" data-k="${i}">
+            <span class="thumb__img"><img src="${s}" alt="" loading="lazy" decoding="async"></span>
+            <span class="thumb__lbl"><b>${pad(i + 1)}</b><span>${labels[i] || ""}</span>${p.groups ? `<em>${p.groups[i]}</em>` : ""}</span>
+          </button>`).join("")}</div>`
       : "";
-    return `<div class="slides" data-slides>${frame(p, imgs)}${tabs}</div>`;
+    return `<div class="viewer ${p.side ? "viewer--side" : ""}" data-viewer>${frame(p, main, "viewer__main")}${thumbs}</div>`;
   };
 
   /* ---------- MEDIA layouts ---------- */
   const MEDIA = {
-    slides: (p) => slides(p, p.images),
-
-    bento: (p) => {
-      const caps = ["Storefront", "Shop", "Product range", "Admin · Products", "Admin · Inventory"];
-      return `<div class="bento">${p.images.map((s, i) =>
-        `<div class="cell"><span class="cap">${caps[i]}</span><div class="frame__view">${img(s, `${p.title} — ${caps[i]}`, i)}</div></div>`).join("")}</div>`;
-    },
+    viewer: (p) => viewer(p, p.images),
 
     devices: (p) => {
       const n = p.images.length;
       const phones = p.phones.map((s, i) => `<div data-pp="${i ? 40 : -30}" class="phone-wrap">${phone(s, `${p.title} on mobile`, n + i)}</div>`).join("");
-      return `<div class="devices ${p.flip ? "flip" : ""} ${p.tilt ? "tilt tilt-area" : ""}">${slides(p, p.images)}<div class="phones">${phones}</div></div>`;
+      return `<div class="devices ${p.flip ? "flip" : ""} ${p.tilt ? "tilt" : ""}">${viewer(p, p.images)}<div class="phones">${phones}</div></div>`;
     },
 
-    phones: (p) =>
-      `<div class="phones-wrap"><div class="phones-row">${p.phones.map((s, i) => phone(s, `${p.title} screen ${i + 1}`, i)).join("")}</div></div>`,
+    // Coverflow of phone screens
+    flow: (p) => `
+      <div class="flow" data-flow>
+        <div class="flow__track">${p.phones.map((s, i) => `
+          <div class="flow__item" data-k="${i}">${phone(s, `${p.title} — ${p.labels[i]}`, i)}</div>`).join("")}
+        </div>
+        <div class="flow__ctrl">
+          <button class="flow__btn" data-dir="-1" aria-label="Previous screen">←</button>
+          <span class="flow__lbl"><b data-flow-n>01</b><span data-flow-l>${p.labels[0]}</span></span>
+          <button class="flow__btn" data-dir="1" aria-label="Next screen">→</button>
+        </div>
+      </div>`,
 
     pair: (p) =>
       `<div class="pair ${p.scan ? "scan" : ""}">${p.images.map((s, i) =>
@@ -63,8 +74,8 @@
 
     deck: (p) =>
       `<div class="deck"><div class="deck__cards">${p.images.map((s, i) =>
-        `<div class="frame" style="--i:${i}"><div class="frame__bar"><i></i><i></i><i></i><span>${p.url}</span></div><div class="frame__view">${img(s, `${p.title} screen ${i + 1}`, i)}</div></div>`).join("")}</div>
-        <div class="deck__ctrl"><span class="deck__count"><span data-deck-n>01</span> / ${pad(p.images.length)}</span><button data-deck-next>Next screen <span aria-hidden="true">→</span></button></div></div>`,
+        `<div class="frame" style="--i:${i}">${bar(p)}<div class="frame__view">${img(s, `${p.title} — ${p.labels[i]}`, i)}</div></div>`).join("")}</div>
+        <div class="deck__ctrl"><span class="deck__count"><b data-deck-n>01</b> / ${pad(p.images.length)} <span data-deck-l>${p.labels[0]}</span></span><button data-deck-next>Next screen <span aria-hidden="true">→</span></button></div></div>`,
 
     terminal: () => `
       <div class="term" data-term>
@@ -90,12 +101,12 @@
   P.forEach((p) => {
     const s = firstImg(p);
     const el = document.createElement("div");
-    el.style.cssText = `position:absolute;inset:0;background:${p.theme.bg};opacity:0`;
-    if (s) el.innerHTML = p.media === "phones"
-      ? `<img src="${s}" alt="" style="position:static;height:100%;width:auto;margin:auto;object-fit:contain;opacity:1">`
-      : `<img src="${s}" alt="" style="opacity:1">`;
-    else el.innerHTML = `<span style="position:absolute;inset:0;display:grid;place-items:center;color:${p.theme.ac};font:600 14px ui-monospace,monospace">&gt; repomind_<\/span>`;
-    if (p.media === "phones") el.style.display = "flex";
+    el.style.cssText = `position:absolute;inset:0;background:${p.theme.bg};opacity:0;display:flex`;
+    el.innerHTML = s
+      ? (p.media === "flow"
+        ? `<img src="${s}" alt="" style="position:static;height:100%;width:auto;margin:auto;object-fit:contain;opacity:1">`
+        : `<img src="${s}" alt="" style="opacity:1">`)
+      : `<span style="margin:auto;color:${p.theme.ac};font:600 14px ui-monospace,monospace">&gt; repomind_</span>`;
     introImgs.appendChild(el);
   });
 
@@ -114,64 +125,95 @@
     </a></li>`).join("");
 
   /* ---------- Projects ---------- */
+  const host = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
   $("#projects").innerHTML = P.map((p, i) => {
     const t = p.theme;
     const words = p.title.split(" ").map((w) => `<span class="w"><span>${w}</span></span>`).join(" ");
-    const link = p.live
-      ? `<a class="proj__link" href="${p.live}" target="_blank" rel="noopener">Visit live site ${arrow}</a>`
-      : `<span class="proj__private">Private build — demo on request</span>`;
+    const cta = p.live
+      ? `<a class="live" href="${p.live}" target="_blank" rel="noopener" data-magnet>
+           <span class="live__fill" aria-hidden="true"></span>
+           <span class="live__top"><span class="live__tag"><i></i>Live now</span><span class="live__arrow">${arrow}</span></span>
+           <span class="live__go">Visit the live site</span>
+           <span class="live__url">${host(p.live)}</span>
+         </a>`
+      : `<div class="live live--off">
+           <span class="live__top"><span class="live__tag"><i></i>Private build</span></span>
+           <span class="live__go">Demo on request</span>
+           <span class="live__url">Not publicly hosted</span>
+         </div>`;
     return `
-    <article class="proj" id="p-${p.id}" data-i="${i}" style="--bg:${t.bg};--fg:${t.fg};--ac:${t.ac};--linkfg:${lum(t.ac) > .4 ? "#141414" : "#fff"}">
+    <article class="proj" id="p-${p.id}" data-i="${i}" style="--bg:${t.bg};--fg:${t.fg};--ac:${t.ac};--acfg:${lum(t.ac) > .4 ? "#141414" : "#fff"}">
       <header class="proj__head">
-        <span class="proj__num">${pad(i + 1)} / ${pad(P.length)}</span>
+        <div class="proj__num"><span>${pad(i + 1)} / ${pad(P.length)}</span><span class="proj__kind"><i></i>${p.kind}</span></div>
         <h2 class="proj__title">${words}</h2>
-        <div class="proj__info">
-          <p class="proj__kind"><i></i>${p.kind}</p>
-          <p class="proj__desc">${p.desc}</p>
-          <ul class="proj__stack">${p.stack.map((s) => `<li>${s}</li>`).join("")}</ul>
-          ${link}
-        </div>
+        ${cta}
       </header>
       <div class="stage" data-stage><div class="stage__inner">${MEDIA[p.media](p)}</div></div>
+      <div class="proj__body">
+        <div class="proj__col proj__col--about"><span class="lbl">Overview</span><p class="proj__about">${p.about}</p></div>
+        <div class="proj__col"><span class="lbl">Highlights</span><ul class="proj__feat">${p.features.map((f) => `<li>${f}</li>`).join("")}</ul></div>
+        <div class="proj__col"><span class="lbl">Built with</span><ul class="proj__stack">${p.stack.map((s) => `<li>${s}</li>`).join("")}</ul></div>
+      </div>
     </article>`;
   }).join("");
 
   $("#year").textContent = new Date().getFullYear();
 
-  /* ---------- Slides controller ---------- */
-  const slideCtl = [];
-  $$("[data-slides]").forEach((root) => {
-    const imgs = $$(".frame__view img", root);
-    const tabs = $(".tabs", root);
-    if (!tabs) return;
-    const btns = $$("button", tabs);
-    const st = { i: 0, hover: false, vis: false };
-    const sync = () => tabs.classList.toggle("paused", st.hover || !st.vis);
-    const go = (n) => {
-      st.i = (n + imgs.length) % imgs.length;
-      imgs.forEach((im, k) => im.classList.toggle("on", k === st.i));
-      btns.forEach((b, k) => {
-        b.classList.remove("on");
-        b.classList.toggle("done", k < st.i);
-        b.setAttribute("aria-selected", k === st.i);
-      });
-      void btns[st.i].offsetWidth; // restart the fill animation
-      btns[st.i].classList.add("on");
+  /* ---------- Gallery controller ---------- */
+  $$("[data-viewer]").forEach((root) => {
+    const imgs = $$(".viewer__main .frame__view img", root);
+    const thumbs = $$(".thumb", root);
+    if (!thumbs.length) return;
+    let cur = 0;
+    const go = (k) => {
+      if (k === cur) return;
+      imgs.forEach((im) => im.classList.remove("on", "prev", "first"));
+      imgs[cur].classList.add("prev");
+      void imgs[k].offsetWidth;
+      imgs[k].classList.add("on");
+      thumbs.forEach((t, j) => { t.classList.toggle("on", j === k); t.setAttribute("aria-selected", j === k); });
+      cur = k;
     };
-    btns.forEach((b, k) => {
-      b.addEventListener("click", () => go(k));
-      $("i", b).addEventListener("animationend", () => go(st.i + 1));
+    thumbs.forEach((t, k) => {
+      if (finePointer) t.addEventListener("mouseenter", () => go(k));
+      t.addEventListener("click", () => go(k));
+      t.addEventListener("focus", () => go(k));
     });
-    root.addEventListener("mouseenter", () => { st.hover = true; sync(); });
-    root.addEventListener("mouseleave", () => { st.hover = false; sync(); });
-    go(0); sync();
-    slideCtl.push({ root, set: (v) => { st.vis = v; sync(); } });
+  });
+
+  /* ---------- Coverflow (Learnex) ---------- */
+  $$("[data-flow]").forEach((root) => {
+    const p = P[+root.closest(".proj").dataset.i];
+    const items = $$(".flow__item", root);
+    const n = $("[data-flow-n]", root), l = $("[data-flow-l]", root);
+    let cur = Math.floor(items.length / 2);
+    const set = (k) => {
+      cur = (k + items.length) % items.length;
+      items.forEach((it, j) => {
+        const o = j - cur;
+        it.style.setProperty("--o", o);
+        it.style.setProperty("--a", Math.abs(o));
+        it.classList.toggle("on", o === 0);
+        it.classList.toggle("far", Math.abs(o) > 2);
+      });
+      n.textContent = pad(cur + 1); l.textContent = p.labels[cur];
+    };
+    items.forEach((it, k) => {
+      if (finePointer) it.addEventListener("mouseenter", () => set(k));
+      it.addEventListener("click", (e) => { if (k !== cur) { e.stopPropagation(); set(k); } });
+    });
+    $$(".flow__btn", root).forEach((b) => b.addEventListener("click", () => set(cur + +b.dataset.dir)));
+    let sx = null;
+    root.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") sx = e.clientX; });
+    root.addEventListener("pointerup", (e) => { if (sx != null && Math.abs(e.clientX - sx) > 40) set(cur + (e.clientX < sx ? 1 : -1)); sx = null; });
+    set(cur);
   });
 
   /* ---------- Deck (Quantum) ---------- */
   $$(".deck").forEach((deck) => {
+    const p = P[+deck.closest(".proj").dataset.i];
     const cards = $$(".frame", deck);
-    const n = $("[data-deck-n]", deck);
+    const n = $("[data-deck-n]", deck), l = $("[data-deck-l]", deck);
     let order = cards.map((_, i) => i), busy = false, cur = 0;
     const layout = () => order.forEach((c, pos) => cards[c].style.setProperty("--i", pos));
     $("[data-deck-next]", deck).addEventListener("click", () => {
@@ -183,48 +225,66 @@
         top.classList.remove("out");
         layout();
         cur = (cur + 1) % cards.length;
-        n.textContent = pad(cur + 1);
+        n.textContent = pad(cur + 1); l.textContent = p.labels[cur];
         busy = false;
       }, reduce ? 0 : 380);
     });
   });
 
-  /* ---------- Tilt (QR phone) ---------- */
-  if (finePointer) $$(".tilt").forEach((el) => {
-    el.addEventListener("mousemove", (e) => {
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      $$(".phone", el).forEach((ph) => { ph.style.setProperty("--ry", `${x * 24}deg`); ph.style.setProperty("--rx", `${-y * 14}deg`); });
+  /* ---------- Hover tilt + magnetic live cards ---------- */
+  if (finePointer && !reduce) {
+    $$(".viewer__main, .deck__cards").forEach((el) => {
+      el.addEventListener("mousemove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        el.style.transform = `perspective(1600px) rotateY(${x * 3}deg) rotateX(${-y * 3}deg)`;
+      });
+      el.addEventListener("mouseleave", () => { el.style.transform = ""; });
     });
-    el.addEventListener("mouseleave", () => $$(".phone", el).forEach((ph) => { ph.style.removeProperty("--ry"); ph.style.removeProperty("--rx"); }));
-  });
+    $$(".tilt").forEach((el) => {
+      el.addEventListener("mousemove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        $$(".phone", el).forEach((ph) => { ph.style.setProperty("--ry", `${x * 24}deg`); ph.style.setProperty("--rx", `${-y * 14}deg`); });
+      });
+      el.addEventListener("mouseleave", () => $$(".phone", el).forEach((ph) => { ph.style.removeProperty("--ry"); ph.style.removeProperty("--rx"); }));
+    });
+    $$("[data-magnet]").forEach((el) => {
+      el.addEventListener("mousemove", (e) => {
+        const r = el.getBoundingClientRect();
+        el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .06}px, ${(e.clientY - r.top - r.height / 2) * .1}px)`;
+        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        el.style.setProperty("--my", `${e.clientY - r.top}px`);
+      });
+      el.addEventListener("mouseleave", () => { el.style.transform = ""; });
+    });
+  }
 
   /* ---------- In-view triggers ---------- */
   const io = new IntersectionObserver((entries) => entries.forEach((e) => {
     const el = e.target;
-    if (el.classList.contains("proj") && e.isIntersecting) el.classList.add("in");
+    if ((el.classList.contains("proj") || el.classList.contains("proj__body")) && e.isIntersecting) el.classList.add("in");
     if (el.classList.contains("fan")) el.classList.toggle("open", e.isIntersecting);
     if (el.hasAttribute("data-term") && e.isIntersecting && !el.dataset.done) {
       el.dataset.done = 1;
       $$(".term__lines p", el).forEach((p, k) => setTimeout(() => p.classList.add("on"), reduce ? 0 : 400 + k * 520));
     }
-    const s = slideCtl.find((c) => c.root === el);
-    if (s) s.set(e.isIntersecting);
-  }), { threshold: 0, rootMargin: "0px 0px -18% 0px" });
-  $$(".proj, .fan, [data-term]").forEach((el) => io.observe(el));
-  slideCtl.forEach((c) => io.observe(c.root));
+  }), { threshold: 0, rootMargin: "0px 0px -15% 0px" });
+  $$(".proj, .proj__body, .fan, [data-term]").forEach((el) => io.observe(el));
 
   /* ---------- Scroll-linked motion ---------- */
   const stages = $$("[data-stage]");
   const projs = $$(".proj");
+  const bodies = $$(".proj__body");
   const reelA = $("#reelA"), reelB = $("#reelB"), reel = $(".reel");
   const now = $(".now"), nowNum = $("#nowNum"), nowName = $("#nowName"), nowBar = $("#nowBar");
+  const progress = $("#progress");
   let lastNow = -1;
 
   const frameTick = () => {
     const h = vh();
+    progress.style.transform = `scaleX(${(scrollY / Math.max(1, document.documentElement.scrollHeight - h)).toFixed(4)})`;
 
-    // reel rows drift in opposite directions
     const rr = reel.getBoundingClientRect();
     if (rr.bottom > 0 && rr.top < h) {
       const p = (h - rr.top) / (h + rr.height);
@@ -239,31 +299,22 @@
       const enter = clamp((h - r.top) / (h * .75));
       st.style.setProperty("--ci", `${((1 - enter) * 6).toFixed(2)}%`);
       st.style.setProperty("--si", (.93 + enter * .07).toFixed(4));
-      const through = clamp((h - r.top) / (h + r.height)); // 0 → 1 while passing
-
+      const through = clamp((h - r.top) / (h + r.height));
       $$("[data-py]", st).forEach((el) => {
-        const target = el.classList.contains("cell") ? el : el.querySelector(".frame") || el;
-        target.style.setProperty("--y", `${((.5 - through) * +el.dataset.py * 1.6).toFixed(1)}px`);
+        (el.querySelector(".frame") || el).style.setProperty("--y", `${((.5 - through) * +el.dataset.py * 1.6).toFixed(1)}px`);
       });
       $$("[data-pp]", st).forEach((el) => {
-        const ph = el.querySelector(".phone");
-        ph.style.setProperty("--py", `${((.5 - through) * +el.dataset.pp * 2).toFixed(1)}px`);
+        el.querySelector(".phone").style.setProperty("--py", `${((.5 - through) * +el.dataset.pp * 2).toFixed(1)}px`);
       });
-      const row = $(".phones-row", st);
-      if (row) {
-        const over = row.scrollWidth - st.clientWidth;
-        const k = clamp(through * 1.5 - .25);
-        row.style.setProperty("--px", `${over > 0 ? (-over * k).toFixed(1) : (-over / 2).toFixed(1)}px`);
-      }
     });
 
-    // current-project pill
     let cur = -1;
     projs.forEach((pr, i) => {
       const r = pr.getBoundingClientRect();
       if (r.top < h * .82) pr.classList.add("in");
       if (r.top < h * .55 && r.bottom > h * .45) cur = i;
     });
+    bodies.forEach((b) => { if (b.getBoundingClientRect().top < h * .85) b.classList.add("in"); });
     now.classList.toggle("on", cur >= 0);
     if (cur >= 0) {
       if (cur !== lastNow) { nowNum.textContent = `${pad(cur + 1)}/${pad(P.length)}`; nowName.textContent = P[cur].title; lastNow = cur; }
@@ -284,10 +335,10 @@
     inner.innerHTML = P.map((p) => {
       const s = firstImg(p);
       return s
-        ? `<img src="${s}" alt="" loading="lazy" style="${p.media === "phones" ? `object-fit:contain;background:${p.theme.bg}` : ""}">`
-        : `<img alt="" style="background:${p.theme.bg}">`;
+        ? `<img src="${s}" alt="" loading="lazy" style="${p.media === "flow" ? `object-fit:contain;background:${p.theme.bg}` : ""}">`
+        : `<span class="peek__term" style="background:${p.theme.bg};color:${p.theme.ac}">&gt; repomind_</span>`;
     }).join("");
-    const pics = $$("img", inner);
+    const pics = [...inner.children];
     let tx = 0, ty = 0, x = 0, y = 0, raf = 0, on = false;
     const move = () => {
       x += (tx - x) * .14; y += (ty - y) * .14;
@@ -308,10 +359,18 @@
 
   /* ---------- Lightbox ---------- */
   const lb = $(".lb"), lbImg = $("#lbImg"), lbTitle = $("#lbTitle"), lbCount = $("#lbCount");
-  let lbList = [], lbI = 0, lastFocus = null;
-  const lbShow = () => { lbImg.src = lbList[lbI]; lbCount.textContent = `${pad(lbI + 1)} / ${pad(lbList.length)}`; };
+  let lbList = [], lbI = 0, lbP = null, lastFocus = null;
+  const lbShow = () => {
+    const src = lbList[lbI];
+    lb.classList.toggle("is-phone", (lbP.phones || []).includes(src));
+    lbImg.classList.remove("in");
+    lbImg.onload = () => lbImg.classList.add("in");
+    lbImg.src = src;
+    if (lbImg.complete) requestAnimationFrame(() => lbImg.classList.add("in"));
+    lbCount.textContent = `${pad(lbI + 1)} / ${pad(lbList.length)}`;
+  };
   const lbOpen = (p, i) => {
-    lbList = gallery(p); lbI = i; lbTitle.textContent = p.title; lbShow();
+    lbP = p; lbList = gallery(p); lbI = i; lbTitle.textContent = p.title; lbShow();
     lastFocus = document.activeElement;
     lb.hidden = false; requestAnimationFrame(() => lb.classList.add("on"));
     document.body.style.overflow = "hidden"; $("#lbClose").focus();
@@ -325,8 +384,7 @@
   document.addEventListener("click", (e) => {
     const z = e.target.closest("[data-zoom]");
     if (!z) return;
-    const pr = z.closest(".proj");
-    lbOpen(P[+pr.dataset.i], +z.dataset.zoom);
+    lbOpen(P[+z.closest(".proj").dataset.i], +z.dataset.zoom);
   });
   $("#lbClose").addEventListener("click", lbClose);
   $("#lbPrev").addEventListener("click", () => lbStep(-1));
