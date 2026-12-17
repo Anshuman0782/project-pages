@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projects — Anshuman Sarkar</title>
+  <meta name="description" content="Eleven web, mobile and AI projects built by Anshuman Sarkar.">
+  <meta name="theme-color" content="#f3f2ee">
+  <meta property="og:title" content="Projects — Anshuman Sarkar">
+  <meta property="og:description" content="Eleven web, mobile and AI projects.">
+  <meta property="og:image" content="assets/img/hari-ghosh-1.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141414'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='Arial,sans-serif' font-weight='800' font-size='30' fill='%23f3f2ee'%3EAS%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,300..900;1,62..125,300..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script>document.documentElement.classList.replace('no-js','js')</script>
+</head>
+<body>
+
+  <!-- Intro loader -->
+  <div class="intro" aria-hidden="true">
+    <div class="intro__frame"><div class="intro__imgs" id="introImgs"></div></div>
+    <div class="intro__meta">
+      <span class="intro__name" id="introName">&nbsp;</span>
+      <span class="intro__num"><span id="introNum">01</span> / 11</span>
+    </div>
+  </div>
+
+  <header class="top">
+    <a href="#top" class="top__name">Anshuman Sarkar</a>
+    <a href="#index" class="top__link">Index <sup>11</sup></a>
+  </header>
+
+  <main id="top">
+
+    <section class="hero">
+      <h1 class="hero__title">
+        <span class="line"><span>Selected</span></span>
+        <span class="line"><span>projects<sup>(11)</sup></span></span>
+      </h1>
+      <p class="hero__sub">Web, mobile and AI products — designed, built and shipped.</p>
+    </section>
+
+    <div class="reel" aria-hidden="true">
+      <div class="reel__row" id="reelA"></div>
+      <div class="reel__row" id="reelB"></div>
+    </div>
+
+    <section class="index" id="index" aria-label="Project index">
+      <div class="index__head"><span>No.</span><span>Project</span><span>Type</span><span>Built with</span></div>
+      <ol class="index__list" id="indexList"></ol>
+    </section>
+
+    <div id="projects"></div>
+
+    <footer class="foot">
+      <p class="foot__big">That’s the work<span>.</span></p>
+      <div class="foot__row">
+        <span>© <span id="year">2026</span> Anshuman Sarkar</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Hover preview for the index -->
+  <div class="peek" aria-hidden="true"><div class="peek__in"></div></div>
+
+  <!-- Current project indicator -->
+  <div class="now" aria-hidden="true">
+    <span class="now__num" id="nowNum">01</span>
+    <span class="now__name" id="nowName"></span>
+    <span class="now__bar"><i id="nowBar"></i></span>
+  </div>
+
+  <!-- Lightbox -->
+  <div class="lb" role="dialog" aria-modal="true" aria-label="Screenshot viewer" hidden>
+    <div class="lb__top"><span id="lbTitle"></span><button id="lbClose" aria-label="Close">Close</button></div>
+    <div class="lb__stage"><img id="lbImg" alt=""></div>
+    <div class="lb__nav"><button id="lbPrev" aria-label="Previous">←</button><span id="lbCount"></span><button id="lbNext" aria-label="Next">→</button></div>
+  </div>
+
+  <script src="js/projects.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
